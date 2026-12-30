@@ -196,6 +196,7 @@ export class GameEngine {
 
     this.prey.seedInitial(this.creature.x, this.creature.y);
     this.enemies.seedOpening(this.creature.x, this.creature.y);
+    this.grantStartingTestMutations();
     this.miniboss.reset();
     this.voidEyes.seedInitial(
       this.creature.camX,
@@ -531,6 +532,7 @@ export class GameEngine {
     this.lastSkippedChoices = [];
     this.activeSlots = [];
     this.passiveSlots = [];
+    this.grantStartingTestMutations();
     this.nextThreshold = FIRST_MUTATION_COST;
     this.phase = 'PLAYING';
     this.userPaused = false;
@@ -538,6 +540,13 @@ export class GameEngine {
     gameMusic.setPaused(this.hiddenPaused);
     gameMusic.resetForRestart();
     this.emitHud();
+  }
+
+  private grantStartingTestMutations(): void {
+    this.creature.neuralStrikeRank = MUTATION_BY_ID.neural_strike.maxLevel;
+    if (!this.activeSlots.includes('neural_strike')) {
+      this.activeSlots.push('neural_strike');
+    }
   }
 
   private grantProgress(progressGain: number, wx: number, wy: number, countShard: boolean, crimson = false): void {
