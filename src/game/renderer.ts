@@ -77,6 +77,7 @@ import {
 } from './bossAtlas';
 import { FloorAtlas, STAIN_REF_RADIUS } from './floorAtlas';
 import { getCachedRimCanvas, startRimBrushPreload } from './rimBrush';
+import { getCachedBaguaImages, startBaguaSpritesPreload } from './baguaSprites';
 import {
   CustomBossAssets,
   getCachedBossAssets,
@@ -268,6 +269,13 @@ export class GameRenderer {
   private stainsLayer: Container | null = null;
   private stainSprites: Sprite[] = [];
   private fxGfx: Graphics | null = null;
+  private baguaLayer: Container | null = null;
+  private baguaPrevSprite: Sprite | null = null;
+  private baguaCurrSprite: Sprite | null = null;
+  private baguaRingGfx: Graphics | null = null;
+  private baguaRingHadContent = false;
+  private baguaTextures: Array<Texture | null> = [null, null, null, null, null];
+  private baguaTexturesReady = false;
   private bossAtlas: BossAtlas | null = null;
   private bossFloorGfx: Graphics | null = null;
   private bossShadowLayer: Container | null = null;
@@ -727,6 +735,47 @@ export class GameRenderer {
     const fxGfx = new Graphics();
     litWorld.addChild(fxGfx);
     this.fxGfx = fxGfx;
+
+    // 3c2. Rueda del Bagua (sello ritual en el suelo dentro del aro de luz, bajo Umbra y enemigos)
+    const baguaLayer = new Container();
+    baguaLayer.visible = false;
+    litWorld.addChild(baguaLayer);
+    this.baguaLayer = baguaLayer;
+
+    const baguaRingGfx = new Graphics();
+    baguaRingGfx.visible = false;
+    baguaLayer.addChild(baguaRingGfx);
+    this.baguaRingGfx = baguaRingGfx;
+
+    const baguaPrevSprite = new Sprite(Texture.EMPTY);
+    baguaPrevSprite.anchor.set(0.5, 0.5);
+    baguaPrevSprite.visible = false;
+    baguaLayer.addChild(baguaPrevSprite);
+    this.baguaPrevSprite = baguaPrevSprite;
+
+    const baguaCurrSprite = new Sprite(Texture.EMPTY);
+    baguaCurrSprite.anchor.set(0.5, 0.5);
+    baguaCurrSprite.visible = false;
+    baguaLayer.addChild(baguaCurrSprite);
+    this.baguaCurrSprite = baguaCurrSprite;
+
+    const attachBaguaTextures = (imgs: ReadonlyArray<HTMLImageElement | null>) => {
+      if (this.destroyed || this.baguaTexturesReady) return;
+      let any = false;
+      for (let i = 0; i < 5; i++) {
+        const img = imgs[i];
+        if (!img || img.naturalWidth <= 0) continue;
+        this.baguaTextures[i] = Texture.from(img);
+        any = true;
+      }
+      if (any) this.baguaTexturesReady = true;
+    };
+    const cachedBagua = getCachedBaguaImages();
+    if (cachedBagua.some((img) => img !== null)) {
+      attachBaguaTextures(cachedBagua);
+    } else {
+      startBaguaSpritesPreload(attachBaguaTextures);
+    }
 
     // 3d. Surco circular y sombra del coloso en el suelo (dentro del aro de luz)
     const bossFloorGfx = new Graphics();
@@ -1404,6 +1453,7 @@ export class GameRenderer {
     this.lastHordeMs = tAfterHorde - tAfterMiniboss;
 
     if (mutationFx) {
+      this.drawBaguaWheel(mutationFx, creature, camX, camY);
       this.drawMutationFx(mutationFx, creature, camX, camY, t);
     }
     const tAfterEntities = performance.now();
@@ -2035,6 +2085,9 @@ export class GameRenderer {
     if (this.voidEyesGfx) {
       this.voidEyesGfx.visible = t.eyes;
     }
+    if (this.baguaLayer && !t.mutFx) {
+      this.baguaLayer.visible = false;
+    }
     if (this.boneGrainTile) {
       this.boneGrainTile.visible = t.floor;
     }
@@ -2416,42 +2469,6 @@ export class GameRenderer {
     }
     if (drewCord) {
       gfx.fill(creature.transcended ? HEX_WORM_WHITE : HEX_INK);
-    }
-
-    // Aviso claro blanco hueso para el Embistidor y destello sutil del Portador
-    let drewTelegraphWhite = false;
-    for (let i = 0; i < enemies.capacity; i++) {
-      if (enemies.active[i] === 0) continue;
-      const type = enemies.kind[i];
-      if (type === ENEMY_SCRIB_CHARGER && enemies.chargeWindup[i] > 0) {
-        const sx = enemies.x[i] - camX;
-        const sy = enemies.y[i] - camY;
-        const dx = enemies.rushDirX[i];
-        const dy = enemies.rushDirY[i];
-        // Línea discontinua frontal de aviso (88px)
-        for (let s = 1; s <= 9; s++) {
-          const dist = s * 9.5;
-          const px = sx + dx * dist;
-          const py = sy + dy * dist;
-          gfx.rect(px - 1.5, py - 1.5, 3, 3);
-        }
-        // Rendija luminosa sobre la frente del Embistidor
-        gfx.rect(sx + dx * 4 - 2.2, sy + dy * 4 - 2.2, 4.4, 4.4);
-        drewTelegraphWhite = true;
-      } else if (type === ENEMY_SCRIB_CARRIER) {
-        const sx = enemies.x[i] - camX;
-        const sy = enemies.y[i] - camY;
-        const blink = Math.sin(t * 9 + i) > -0.1;
-        if (blink) {
-          const ox = Math.cos(t * 4.2 + i) * 14.5;
-          const oy = Math.sin(t * 4.2 + i) * 14.5;
-          gfx.rect(sx + ox - 1.2, sy + oy - 1.2, 2.4, 2.4);
-          drewTelegraphWhite = true;
-        }
-      }
-    }
-    if (drewTelegraphWhite) {
-      gfx.fill(HEX_WORM_WHITE);
     }
   }
 
@@ -3491,6 +3508,107 @@ export class GameRenderer {
     }
     if (drewWhite) {
       gfx.fill(HEX_WORM_WHITE);
+    }
+  }
+
+  private drawBaguaWheel(fx: MutationFxPool, creature: Creature, camX: number, camY: number): void {
+    const layer = this.baguaLayer;
+    const prevSpr = this.baguaPrevSprite;
+    const currSpr = this.baguaCurrSprite;
+    const ringGfx = this.baguaRingGfx;
+    if (!layer || !prevSpr || !currSpr || !ringGfx) return;
+
+    if (!this.dbgShowMutFx || (fx.baguaRank <= 0 && fx.baguaTransition >= 1)) {
+      layer.visible = false;
+      prevSpr.visible = false;
+      currSpr.visible = false;
+      if (this.baguaRingHadContent) {
+        ringGfx.clear();
+        ringGfx.visible = false;
+        this.baguaRingHadContent = false;
+      }
+      return;
+    }
+
+    layer.visible = true;
+    const px = creature.x - camX;
+    const py = creature.y - camY;
+    const u = fx.baguaTransition;
+    const inTrans = u < 1;
+
+    // 1. Sello saliente (solo visible durante la transición cruzada o al apagar a nivel 0)
+    const showPrev = inTrans && fx.baguaPrevRank > 0 && fx.baguaPrevRank !== fx.baguaRank;
+    if (showPrev) {
+      const pTex = this.baguaTextures[fx.baguaPrevRank - 1];
+      if (pTex) {
+        prevSpr.texture = pTex;
+        const pScaleGrow = 1 + u * 0.2;
+        const pRadius = Math.max(8, fx.baguaPrevRadius * pScaleGrow);
+        const pAlpha = Math.pow(1 - u, 1.65) * 0.78;
+        prevSpr.position.set(px, py);
+        prevSpr.rotation = fx.baguaPrevAngle;
+        prevSpr.width = pRadius * 2;
+        prevSpr.height = pRadius * 2;
+        prevSpr.alpha = pAlpha;
+        prevSpr.visible = pAlpha > 0.01;
+      } else {
+        prevSpr.visible = false;
+      }
+    } else {
+      prevSpr.visible = false;
+    }
+
+    // 2. Sello actual (1 solo Sprite en estado estable)
+    if (fx.baguaRank > 0) {
+      const cTex = this.baguaTextures[fx.baguaRank - 1];
+      if (cTex) {
+        currSpr.texture = cTex;
+        let scalePop = 1;
+        let fadeIn = 1;
+        if (inTrans) {
+          // EaseOutBack suave: entra desde 0.68, rebasa brevemente a ~1.08 y asienta en 1.0
+          const inv = 1 - u;
+          const c1 = 1.7;
+          const c3 = c1 + 1;
+          const easeBack = 1 + c3 * inv * inv * inv * -1 + c1 * inv * inv;
+          scalePop = 0.68 + 0.32 * easeBack;
+          fadeIn = Math.min(1, u * 1.9);
+        }
+        const beatScale = 1 + fx.baguaPulseBurst * fx.baguaPulseBurst * 0.065;
+        const effR = Math.max(10, fx.baguaRadius * scalePop * beatScale);
+        const baseAlpha = 0.76 + fx.baguaRank * 0.032;
+        currSpr.position.set(px, py);
+        currSpr.rotation = fx.baguaAngle;
+        currSpr.width = effR * 2;
+        currSpr.height = effR * 2;
+        currSpr.alpha = Math.min(0.95, baseAlpha * fadeIn);
+        currSpr.visible = true;
+      } else {
+        currSpr.visible = false;
+      }
+    } else {
+      currSpr.visible = false;
+    }
+
+    // 3. Onda de tinta al evolucionar o al disparar el pulso rítmico de empuje
+    if (fx.baguaPulseBurst > 0.01) {
+      ringGfx.clear();
+      ringGfx.visible = true;
+      this.baguaRingHadContent = true;
+      const a = fx.baguaPulseBurst;
+      const strokeCol = fx.baguaPulseCrimson ? HEX_INK_RED : HEX_INK;
+      ringGfx
+        .circle(px, py, fx.baguaPulseWaveR)
+        .stroke({ width: 1.6 + a * 1.4, color: strokeCol, alpha: a * 0.58 });
+      if (inTrans && fx.baguaRank > 0) {
+        ringGfx
+          .circle(px, py, fx.baguaPulseWaveR * 0.86)
+          .stroke({ width: 0.9, color: HEX_BONE, alpha: a * 0.28 });
+      }
+    } else if (this.baguaRingHadContent) {
+      ringGfx.clear();
+      ringGfx.visible = false;
+      this.baguaRingHadContent = false;
     }
   }
 
@@ -5529,6 +5647,12 @@ export class GameRenderer {
     this.atlas = null;
     this.floorAtlas?.destroy();
     this.floorAtlas = null;
+    this.baguaLayer = null;
+    this.baguaPrevSprite = null;
+    this.baguaCurrSprite = null;
+    this.baguaRingGfx = null;
+    this.baguaTextures = [null, null, null, null, null];
+    this.baguaTexturesReady = false;
     this.rimBrushGeom?.destroy();
     this.rimBrushGeom = null;
     this.rimBrushMesh = null;

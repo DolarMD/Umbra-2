@@ -36,6 +36,7 @@ const MUTATION_ICON_URLS: Record<MutationId, string> = {
   bone_reach: '',
   void_tempo: '',
   storm_edge: '',
+  bagua_wheel: '/assets/ui/bagua_lv4.png',
 };
 
 export function drawMutationIcon(canvas: HTMLCanvasElement, id: MutationId): void {
@@ -231,6 +232,20 @@ export function drawMutationIcon(canvas: HTMLCanvasElement, id: MutationId): voi
     px(4, 11, 2, 2);
     px(10, 2, 2, 2);
     px(2, 10, 2, 2);
+  } else if (id === 'bagua_wheel') {
+    // Sello octogonal Bagua
+    px(4, 1, 6, 1);
+    px(4, 12, 6, 1);
+    px(1, 4, 1, 6);
+    px(12, 4, 1, 6);
+    px(2, 2, 2, 1);
+    px(10, 2, 2, 1);
+    px(2, 11, 2, 1);
+    px(10, 11, 2, 1);
+    px(5, 4, 4, 1);
+    px(5, 9, 4, 1);
+    px(4, 5, 1, 4);
+    px(9, 5, 1, 4);
   }
 }
 
@@ -427,7 +442,9 @@ export function MutationIcon({ id, className = 'h-4 w-4' }: MutationIconProps) {
         referrerPolicy="no-referrer"
         aria-hidden="true"
         onError={() => setImgFailed(true)}
-        className={`block shrink-0 object-contain select-none ${className}`}
+        className={`block shrink-0 object-contain select-none ${
+          id === 'bagua_wheel' ? 'invert opacity-92' : ''
+        } ${className}`}
       />
     );
   }

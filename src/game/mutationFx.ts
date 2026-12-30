@@ -77,6 +77,16 @@ export const LARVA_BLAST_R_TABLE = [0, 18, 22, 26, 30, 36] as const;
 export const LARVA_SPEED_TABLE = [0, 105, 118, 132, 148, 165] as const;
 export const LARVA_CHAIN_CHANCE_TABLE = [0, 0, 0.25, 0.4, 0.55, 0.7] as const;
 
+// Rueda del Bagua: radio visible, velocidad angular, daño periódico y pulso rítmico de empuje (no constante)
+export const BAGUA_RADIUS_TABLE = [0, 38, 48, 59, 71, 84] as const;
+export const BAGUA_SPEED_TABLE = [0, 0.52, 0.88, 1.32, 1.85, 2.5] as const;
+export const BAGUA_DMG_TABLE = [0, 68, 98, 136, 184, 250] as const;
+export const BAGUA_HIT_CD_TABLE = [0, 0.44, 0.38, 0.32, 0.27, 0.22] as const;
+export const BAGUA_KNOCK_INTERVAL_TABLE = [0, 2.45, 2.15, 1.88, 1.62, 1.38] as const;
+export const BAGUA_KNOCK_FORCE_TABLE = [0, 46, 56, 66, 78, 92] as const;
+export const BAGUA_TRANSITION_DUR = 0.78;
+export const BAGUA_FADE_OUT_DUR = 0.36;
+
 export const CHAIN_ARC_POOL_SIZE = 72;
 export const NEURAL_POOL_SIZE = 16;
 export const SHADOW_WAVE_POOL_SIZE = 6;
@@ -256,6 +266,24 @@ export class MutationFxPool {
   readonly lightRingDuration = new Float32Array(LIGHT_RING_POOL_SIZE);
   activeLightRingCount = 0;
 
+  // 12. Rueda del Bagua (1 sello ritual rotando + transición suave entre niveles + empuje rítmico)
+  baguaRank = 0;
+  baguaPrevRank = 0;
+  baguaAngle = 0;
+  baguaPrevAngle = 0;
+  baguaRadius = 0;
+  baguaPrevRadius = 0;
+  baguaTransition = 1; // 0 -> 1 durante la evolución entre niveles
+  baguaSpinBurst = 0;
+  baguaPulseBurst = 0; // 1 -> 0 destello/latido visual cuando dispara el empuje periódico
+  baguaPulseCrimson = false;
+  baguaPulseWaveR = 0;
+  baguaPulseWaveMaxR = 0;
+  private baguaKnockTimer = 1.4;
+  private baguaBossCooldown = 0;
+  private baguaMbCooldown = 0;
+  private readonly baguaEnemyLastHit = new Float32Array(ENEMY_POOL_SIZE);
+
   // Buffers temporales preasignados para cero GC en cadenas y búsqueda de clusters
   private readonly chainVisited = new Uint16Array(ENEMY_POOL_SIZE);
   private chainStamp = 1;
@@ -267,6 +295,7 @@ export class MutationFxPool {
   constructor() {
     this.neuralBossSeg.fill(-1);
     this.sawEnemyLastHit.fill(-10);
+    this.baguaEnemyLastHit.fill(-10);
   }
 
   reset(): void {
@@ -327,6 +356,23 @@ export class MutationFxPool {
     this.lightRingActive.fill(0);
     this.lightRingRadius.fill(0);
     this.activeLightRingCount = 0;
+
+    this.baguaRank = 0;
+    this.baguaPrevRank = 0;
+    this.baguaAngle = 0;
+    this.baguaPrevAngle = 0;
+    this.baguaRadius = 0;
+    this.baguaPrevRadius = 0;
+    this.baguaTransition = 1;
+    this.baguaSpinBurst = 0;
+    this.baguaPulseBurst = 0;
+    this.baguaPulseCrimson = false;
+    this.baguaPulseWaveR = 0;
+    this.baguaPulseWaveMaxR = 0;
+    this.baguaKnockTimer = 1.4;
+    this.baguaBossCooldown = 0;
+    this.baguaMbCooldown = 0;
+    this.baguaEnemyLastHit.fill(-10);
 
     this.chainVisited.fill(0);
     this.chainStamp = 1;
@@ -957,6 +1003,9 @@ export class MutationFxPool {
 
     // 10. Parásitos buscadores (Lote 3)
     this.updateSeekerLarvae(dt, creature, enemies, boss, stains, onKill, onBossDefeat);
+
+    // 11. Rueda del Bagua (sello ritual giratorio con transición fluida y empuje rítmico)
+    this.updateBaguaWheel(dt, creature, enemies, boss, stains, onKill, onBossDefeat);
   }
 
   private updateSawOrbit(
@@ -1902,5 +1951,177 @@ export class MutationFxPool {
       }
     }
     this.activeLarvaCount = lCount;
+  }
+
+  private updateBaguaWheel(
+    dt: number,
+    creature: Creature,
+    enemies: EnemyPool,
+    boss: ScarWormBoss,
+    stains: StainPool,
+    onKill: (xp: number, x: number, y: number) => void,
+    onBossDefeat: () => void
+  ): void {
+    const nextRank = Math.min(5, Math.max(0, creature.baguaWheelRank | 0));
+    const areaMul = 1 + (creature.getAreaMul() - 1) * 0.45;
+
+    // Detectar cualquier cambio de nivel (por elección normal o botón de prueba) para disparar la transición visual
+    if (nextRank !== this.baguaRank) {
+      this.baguaPrevRank = this.baguaRank;
+      this.baguaPrevAngle = this.baguaAngle;
+      this.baguaPrevRadius =
+        this.baguaRadius > 0
+          ? this.baguaRadius
+          : this.baguaPrevRank > 0
+            ? BAGUA_RADIUS_TABLE[this.baguaPrevRank] * areaMul
+            : BAGUA_RADIUS_TABLE[nextRank] * areaMul * 0.72;
+      this.baguaRank = nextRank;
+      this.baguaTransition = 0;
+
+      if (nextRank > 0) {
+        this.baguaSpinBurst = this.baguaPrevRank === 0 ? 4.4 : 5.4;
+        this.baguaKnockTimer = Math.min(this.baguaKnockTimer, 0.45);
+        this.baguaPulseBurst = 1;
+        this.baguaPulseCrimson = nextRank >= 5;
+        this.baguaPulseWaveR = this.baguaPrevRadius * 0.65;
+        this.baguaPulseWaveMaxR = BAGUA_RADIUS_TABLE[nextRank] * areaMul * 1.18;
+      } else {
+        this.baguaSpinBurst = 1.6;
+        this.baguaPulseBurst = 0;
+      }
+    }
+
+    if (this.baguaTransition < 1) {
+      const dur = this.baguaRank > 0 ? BAGUA_TRANSITION_DUR : BAGUA_FADE_OUT_DUR;
+      this.baguaTransition = Math.min(1, this.baguaTransition + dt / dur);
+      if (this.baguaTransition >= 1) {
+        this.baguaPrevRank = this.baguaRank;
+      }
+    }
+
+    if (this.baguaPulseBurst > 0) {
+      this.baguaPulseBurst = Math.max(0, this.baguaPulseBurst - dt / 0.46);
+      const pU = 1 - this.baguaPulseBurst;
+      const easeOut = 1 - (1 - pU) * (1 - pU);
+      this.baguaPulseWaveR =
+        this.baguaPulseWaveMaxR * (0.42 + 0.58 * easeOut);
+    }
+
+    if (this.baguaSpinBurst > 0.001) {
+      this.baguaSpinBurst *= Math.exp(-3.4 * dt);
+      if (this.baguaSpinBurst < 0.01) this.baguaSpinBurst = 0;
+    }
+
+    if (this.baguaRank <= 0) {
+      // Desvanecer giro residual si se apaga a nivel 0
+      if (this.baguaTransition < 1) {
+        this.baguaPrevAngle -= 0.45 * dt;
+      } else {
+        this.baguaRadius = 0;
+      }
+      return;
+    }
+
+    const idx = this.baguaRank;
+    const targetR = BAGUA_RADIUS_TABLE[idx] * areaMul;
+    const baseSpeed = BAGUA_SPEED_TABLE[idx];
+    const baseDmg = BAGUA_DMG_TABLE[idx];
+    const hitCd = BAGUA_HIT_CD_TABLE[idx];
+    const knockInterval = BAGUA_KNOCK_INTERVAL_TABLE[idx] * creature.getCdrMul();
+    const knockForce = BAGUA_KNOCK_FORCE_TABLE[idx];
+
+    if (this.baguaRadius <= 0) {
+      this.baguaRadius = targetR * 0.72;
+    } else {
+      const lerpK = 1 - Math.exp(-7.5 * dt);
+      this.baguaRadius += (targetR - this.baguaRadius) * lerpK;
+    }
+
+    this.baguaAngle += (baseSpeed + this.baguaSpinBurst) * dt;
+    if (this.baguaTransition < 1 && this.baguaPrevRank > 0) {
+      this.baguaPrevAngle -= (0.28 + BAGUA_SPEED_TABLE[this.baguaPrevRank] * 0.32) * dt;
+    }
+
+    if (this.baguaBossCooldown > 0) this.baguaBossCooldown -= dt;
+    if (this.baguaMbCooldown > 0) this.baguaMbCooldown -= dt;
+
+    // Pulso rítmico no constante de empuje: los enemigos entran, reciben daño y solo cada ciclo se repelen
+    let triggerKnock = false;
+    this.baguaKnockTimer -= dt;
+    if (this.baguaKnockTimer <= 0) {
+      this.baguaKnockTimer = knockInterval;
+      triggerKnock = true;
+      this.baguaPulseBurst = 0.85;
+      this.baguaPulseCrimson = idx >= 5;
+      this.baguaPulseWaveR = this.baguaRadius * 0.52;
+      this.baguaPulseWaveMaxR = targetR * 1.12;
+    }
+
+    const cx = creature.x;
+    const cy = creature.y;
+    const hitR = targetR;
+    const now = creature.time;
+    const pulseBonusDmg = triggerKnock && idx >= 5 ? Math.round(baseDmg * 0.65) : 0;
+
+    for (let e = 0; e < enemies.capacity; e++) {
+      if (enemies.active[e] === 0 || enemies.state[e] === 1) continue;
+      const er = enemies.radius[e];
+      const maxD = hitR + er;
+      const edx = enemies.x[e] - cx;
+      const edy = enemies.y[e] - cy;
+      const dSq = edx * edx + edy * edy;
+      if (dSq > maxD * maxD) continue;
+
+      const canDamage = now - this.baguaEnemyLastHit[e] >= hitCd;
+      if (!canDamage && !triggerKnock) continue;
+
+      const d = Math.sqrt(Math.max(dSq, 0.01));
+      const nx = edx / d;
+      const ny = edy / d;
+
+      if (canDamage || pulseBonusDmg > 0) {
+        if (canDamage) this.baguaEnemyLastHit[e] = now;
+        const hitDmg = canDamage ? baseDmg + pulseBonusDmg : pulseBonusDmg;
+        const ex = enemies.x[e];
+        const ey = enemies.y[e];
+        const killed = enemies.damage(e, creature.rollDamage(hitDmg), nx, ny);
+        if (killed) {
+          stains.spawn(ex, ey, nx, ny, 5.4, STAIN_PUDDLE);
+          creature.particles.spawn(ex, ey, nx * 24, ny * 24, 0.22, 1.0);
+          onKill(getEnemyXpReward(enemies.kind[e]), ex, ey);
+          continue;
+        }
+        // Solo un arrastre tangencial muy leve en el corte (sin empuje radial constante)
+        if (canDamage) {
+          enemies.applyKnock(e, -ny, nx, 6);
+        }
+      }
+
+      if (triggerKnock) {
+        enemies.applyKnock(e, nx, ny, knockForce);
+        creature.particles.spawn(
+          enemies.x[e],
+          enemies.y[e],
+          nx * 30,
+          ny * 30,
+          0.18,
+          0.95
+        );
+      }
+    }
+
+    if (this.baguaBossCooldown <= 0 && (boss.state === BOSS_PATROL || boss.state === BOSS_ACTIVE)) {
+      const seg = boss.findTargetSegment(cx, cy, hitR);
+      if (seg !== -1) {
+        this.baguaBossCooldown = 0.34;
+        this.damageBossDirect(boss, seg, creature.rollDamage(baseDmg), creature, stains, onBossDefeat);
+      }
+    }
+
+    if (this.baguaMbCooldown <= 0 && this.minibossRef && this.minibossRef.isAlive()) {
+      if (this.damageMinibossIfHit(cx, cy, hitR, creature.rollDamage(baseDmg), stains)) {
+        this.baguaMbCooldown = 0.34;
+      }
+    }
   }
 }

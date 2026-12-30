@@ -1,4 +1,4 @@
-// Definición de las 17 mutaciones de Zona 1: 11 activas + 6 pasivas (todas con tope nivel 5).
+// Definición de las 18 mutaciones de Zona 1: 12 activas + 6 pasivas (todas con tope nivel 5).
 
 export type MutationId =
   | 'abyssal_tongues'
@@ -17,7 +17,8 @@ export type MutationId =
   | 'blood_pact'
   | 'bone_reach'
   | 'void_tempo'
-  | 'storm_edge';
+  | 'storm_edge'
+  | 'bagua_wheel';
 
 export type MutationCategory = 'active' | 'passive';
 export type DoctrineId = 'sangre' | 'hueso' | 'vacio' | 'tormenta';
@@ -207,6 +208,14 @@ export const MUTATION_DEFS: readonly MutationDef[] = [
     category: 'passive',
     doctrine: 'tormenta',
   },
+  {
+    id: 'bagua_wheel',
+    name: 'Rueda del Bagua',
+    desc: 'Sello ritual giratorio que se expande, acelera y pulsa para repeler.',
+    maxLevel: 5,
+    category: 'active',
+    doctrine: 'vacio',
+  },
 ];
 
 export const MUTATION_BY_ID: Record<MutationId, MutationDef> = {
@@ -227,6 +236,7 @@ export const MUTATION_BY_ID: Record<MutationId, MutationDef> = {
   bone_reach: MUTATION_DEFS[14],
   void_tempo: MUTATION_DEFS[15],
   storm_edge: MUTATION_DEFS[16],
+  bagua_wheel: MUTATION_DEFS[17],
 };
 
 export function createEmptyMutationLevels(): MutationLevels {
@@ -248,6 +258,7 @@ export function createEmptyMutationLevels(): MutationLevels {
     bone_reach: 0,
     void_tempo: 0,
     storm_edge: 0,
+    bagua_wheel: 0,
   };
 }
 

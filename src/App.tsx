@@ -258,6 +258,9 @@ export default function App() {
   const handleToggleInvulnerable = useCallback((on: boolean) => {
     engineRef.current?.setDebugInvulnerable(on);
   }, []);
+  const handleCycleBaguaTest = useCallback(() => {
+    engineRef.current?.cycleBaguaTestLevel();
+  }, []);
 
   const handleTogglePause = useCallback(() => {
     setInspectedId(null);
@@ -337,6 +340,7 @@ export default function App() {
             onReturnToMenu={handleReturnToMenu}
             onToggleMusic={() => setMusicMuted(gameMusic.toggleMute())}
             onToggleSfx={() => setMuted(gameAudio.toggleMute())}
+            onCycleBaguaTest={handleCycleBaguaTest}
           />
 
           {/* Profiler móvil plegable con reporte copiable (controlable desde Configuración) */}

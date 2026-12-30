@@ -23,11 +23,12 @@ Vertical 9:16 minimalist sumi-e black ink wash and dry-brush illustration on rou
 
 - **Técnica:** tinta china (*sumi-e*) + pincel seco (*dry-brush*) sobre papel rugoso prensado en frío (*rough cold-press paper*).
 - **Textura:** grano analógico real, trazos ásperos con cerdas visibles, salpicaduras irregulares y bordes rotos/orgánicos.
-- **Paleta:** estrictamente negro tinta/vacío y blanco hueso apagado (más un acento rarísimo de rojo sangre `#861A1E` solo para hitos de la Doctrina de *Sangre*, élites o jefes).
+- **Imaginario cultural:** oscuro, gótico y **ritualista chino y japonés** — arquitectura de santuario y tumbas (*torii* fracturados, faroles de papel sin rostro, arcos antiguos de piedra), talismanes caligráficos (*ofuda* / *fu*), sellos lacrados de cinabrio (*hanko*), cuerdas trenzadas (*shimenawa*), incienso, cuentas de oración (*juzu*), abanicos/sombrillas rotas y papel *shikigami*.
+- **Paleta:** estrictamente negro tinta/vacío y blanco hueso apagado (más un acento rarísimo de rojo sangre/cinabrio `#861A1E` solo para sellos, hitos de la Doctrina de *Sangre*, élites o jefes).
 - **Contraste:** nítido y crudo en toda la imagen; **sin desenfoque digital**, **sin degradados tipo aerógrafo** y **sin brillo 3D**.
 - **Composición:** amplias zonas limpias de negro profundo o papel hueso para que la tipografía y los botones respiren.
 
-> **Nota importante sobre arquitectura:** el término *"shrine archway"* tiende a generar puertas japonesas (*torii*). Si en futuras imágenes se busca un tono **gótico/ritualista occidental**, basta conservar intacto el estilo y sustituir solo el sujeto (p. ej. *"ancient cracked gothic stone arch"*, *"weathered obsidian monolith altar"*, *"broken skeletal cathedral spire"* o *"circular ritual ink sigil"*).
+> **Nota sobre arquitectura y símbolos:** mantener siempre la estética **oscura, gótica y ritualista oriental (china y japonesa)** en sujetos, marcos y efectos (p. ej. *"ancient weathered torii shrine archway"*, *"tattered paper ofuda talisman"*, *"cracked cinnabar ritual seal"*, *"black ink censer releasing bone-white smoke"*, *"broken temple lantern"*). Evitar fantasía medieval occidental genérica o neón cyberpunk.
 
 ---
 

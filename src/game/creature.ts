@@ -58,6 +58,7 @@ import {
 } from './constants';
 import {
   ENEMY_SCRIB_CORE,
+  ENEMY_SCRIB_MOTHER,
   EnemyPool,
   getEnemyXpReward,
   PreyPool,
@@ -120,7 +121,7 @@ export class Creature {
   prevMoveDirX = 1;
   prevMoveDirY = 0;
 
-  // Mutaciones (17 en Zona 1: 11 activas + 6 pasivas, tope nivel 5 cada una)
+  // Mutaciones (18 en Zona 1: 12 activas + 6 pasivas, tope nivel 5 cada una)
   transcended = false;
   mutationRank = 0;
   abyssalTonguesRank = 0;
@@ -140,6 +141,7 @@ export class Creature {
   boneReachRank = 0;
   voidTempoRank = 0;
   stormEdgeRank = 0;
+  baguaWheelRank = 0;
 
   // Cooldown de la lengua depredadora y cola de ráfagas intercaladas
   enemyTongueCooldown = 0;
@@ -418,6 +420,7 @@ export class Creature {
       bone_reach: this.boneReachRank,
       void_tempo: this.voidTempoRank,
       storm_edge: this.stormEdgeRank,
+      bagua_wheel: this.baguaWheelRank,
     };
   }
 
@@ -482,6 +485,8 @@ export class Creature {
       this.voidTempoRank++;
     } else if (id === 'storm_edge') {
       this.stormEdgeRank++;
+    } else if (id === 'bagua_wheel') {
+      this.baguaWheelRank = Math.min(5, this.baguaWheelRank + 1);
     }
 
     this.swallowProg = 0;
@@ -647,6 +652,7 @@ export class Creature {
     this.boneReachRank = 0;
     this.voidTempoRank = 0;
     this.stormEdgeRank = 0;
+    this.baguaWheelRank = 0;
     this.enemyTongueCooldown = 0;
     this.tongueQueue = 0;
     this.tongueBurstTimer = 0;
@@ -1554,8 +1560,11 @@ export class Creature {
           const swallowY = this.y + ny * 3.8;
 
           if (isEnemy) {
-            if (enemies.kind[tIdx] === ENEMY_SCRIB_CORE) {
+            const eatenKind = enemies.kind[tIdx];
+            if (eatenKind === ENEMY_SCRIB_CORE) {
               enemies.queueCoreBlast(enemies.x[tIdx], enemies.y[tIdx]);
+            } else if (eatenKind === ENEMY_SCRIB_MOTHER) {
+              enemies.queueMotherSplit(enemies.x[tIdx], enemies.y[tIdx]);
             }
             enemies.remove(tIdx);
             gameAudio.playDevour();

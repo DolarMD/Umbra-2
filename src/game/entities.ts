@@ -39,9 +39,9 @@ export const ENEMY_SCRIB_SLASH = 4; // Tachón denso de rayas cruzadas en cuña
 export const ENEMY_SCRIB_WEB = 5; // Grieta / red de tinta ramificada
 export const ENEMY_SCRIB_CORE = 6; // Élite circular irregular con núcleo rojo inestable
 export const ENEMY_SCRIB_PACK = 7; // Sombra de Manada: pincelada gruesa tipo renacuajo (>= Maraña)
-export const ENEMY_SCRIB_CHARGER = 8; // Embistidor: cuña/arpón pesado con aviso blanco hueso y embestida
-export const ENEMY_SCRIB_CARRIER = 9; // Portador: esquirla blanca hueso atrapada por patitas de tinta (huye y premia)
-export const ENEMY_SCRIB_MOTHER = 10; // Incubador / Maraña Madre: ~1.8x Maraña, al morir suelta 3 Marañas
+export const ENEMY_SCRIB_CHARGER = 8; // Embistidor: vibra en sitio y salta en línea recta
+export const ENEMY_SCRIB_CARRIER = 9; // Portador: cruza el aro de luz en línea recta lenta e ignora todo
+export const ENEMY_SCRIB_MOTHER = 10; // Incubador / Maraña Madre: ~1.8x Maraña, al morir o ser devorada suelta 3 Marañas
 
 function getEnemyBaseHp(type: number): number {
   // Escala base 100 orientada a hordas frágiles y barrido masivo
@@ -558,6 +558,7 @@ export class EnemyPool {
   readonly chargeWindup: Float32Array;
   readonly chargeCooldown: Float32Array;
   readonly carrierLife: Float32Array;
+  readonly spawnInvuln: Float32Array;
   readonly flankSign: Int8Array;
   readonly seed: Uint32Array;
   readonly kind: Uint8Array;
@@ -579,8 +580,8 @@ export class EnemyPool {
   readonly pendingBlastX = new Float32Array(8);
   readonly pendingBlastY = new Float32Array(8);
   pendingBlastCount = 0;
-  readonly pendingSplitX = new Float32Array(12);
-  readonly pendingSplitY = new Float32Array(12);
+  readonly pendingSplitX = new Float32Array(24);
+  readonly pendingSplitY = new Float32Array(24);
   pendingSplitCount = 0;
   readonly pendingCarrierX = new Float32Array(4);
   readonly pendingCarrierY = new Float32Array(4);
@@ -634,6 +635,7 @@ export class EnemyPool {
     this.chargeWindup = new Float32Array(capacity);
     this.chargeCooldown = new Float32Array(capacity);
     this.carrierLife = new Float32Array(capacity);
+    this.spawnInvuln = new Float32Array(capacity);
     this.flankSign = new Int8Array(capacity);
     this.seed = new Uint32Array(capacity);
     this.kind = new Uint8Array(capacity);
@@ -724,8 +726,15 @@ export class EnemyPool {
     this.vy[index] += dirY * force * resist;
   }
 
+  queueMotherSplit(x: number, y: number): void {
+    if (this.pendingSplitCount >= this.pendingSplitX.length) return;
+    const si = this.pendingSplitCount++;
+    this.pendingSplitX[si] = x;
+    this.pendingSplitY[si] = y;
+  }
+
   damage(index: number, amount: number, dirX: number, dirY: number, silentHit = false): boolean {
-    if (this.active[index] === 0) return false;
+    if (this.active[index] === 0 || this.spawnInvuln[index] > 0) return false;
     this.hp[index] -= amount;
     this.hurtFlash[index] = 0.14;
     const kind = this.kind[index];
@@ -733,10 +742,8 @@ export class EnemyPool {
     if (this.hp[index] <= 0) {
       if (kind === ENEMY_SCRIB_CORE) {
         this.queueCoreBlast(this.x[index], this.y[index]);
-      } else if (kind === ENEMY_SCRIB_MOTHER && this.pendingSplitCount < 12) {
-        const si = this.pendingSplitCount++;
-        this.pendingSplitX[si] = this.x[index];
-        this.pendingSplitY[si] = this.y[index];
+      } else if (kind === ENEMY_SCRIB_MOTHER) {
+        this.queueMotherSplit(this.x[index], this.y[index]);
       } else if (kind === ENEMY_SCRIB_CARRIER && this.pendingCarrierCount < 4) {
         const ci = this.pendingCarrierCount++;
         this.pendingCarrierX[ci] = this.x[index];
@@ -795,7 +802,8 @@ export class EnemyPool {
       this.rushDirY[i] = 0;
       this.chargeWindup[i] = 0;
       this.chargeCooldown[i] = 1.2 + this.rand() * 1.4;
-      this.carrierLife[i] = type === ENEMY_SCRIB_CARRIER ? 20 : 0;
+      this.carrierLife[i] = type === ENEMY_SCRIB_CARRIER ? 36 : 0;
+      this.spawnInvuln[i] = 0;
       this.hurtFlash[i] = 0;
       this.hitCooldown[i] = 0;
       this.legHitCooldown[i] = 0;
@@ -1236,19 +1244,26 @@ export class EnemyPool {
       }
     }
 
-    // Spawn periódico raro del Portador de Esquirlas en el borde de la luz
+    // Spawn periódico raro del Portador de Esquirlas: cruza el aro de luz en línea recta lenta
     if (this.carrierSpawnTimer > 0) {
       this.carrierSpawnTimer -= dt;
     } else if (this.activeCount < this.capacity - 4) {
       this.carrierSpawnTimer = 54 + this.rand() * 20;
       const cAng = this.rand() * Math.PI * 2;
-      const cDist = Math.max(82, ringRadius * 0.92);
-      this.spawnType(
+      const cDist = Math.max(92, ringRadius + 16);
+      const crossAng = cAng + Math.PI + (this.rand() - 0.5) * 0.4;
+      const ci = this.spawnType(
         ENEMY_SCRIB_CARRIER,
         cx + Math.cos(cAng) * cDist,
         cy + Math.sin(cAng) * cDist,
-        cAng + Math.PI * 0.5
+        crossAng
       );
+      if (ci !== -1) {
+        this.rushDirX[ci] = Math.cos(crossAng);
+        this.rushDirY[ci] = Math.sin(crossAng);
+        this.vx[ci] = this.rushDirX[ci] * 16;
+        this.vy[ci] = this.rushDirY[ci] * 16;
+      }
     }
 
     // 1. Reconstruir cuadrícula espacial centrada en el jugador (O(N), cero GC)
@@ -1271,6 +1286,25 @@ export class EnemyPool {
       if (this.hurtFlash[i] > 0) this.hurtFlash[i] -= dt;
       if (this.hitCooldown[i] > 0) this.hitCooldown[i] -= dt;
       if (this.legHitCooldown[i] > 0) this.legHitCooldown[i] -= dt;
+      if (this.spawnInvuln[i] > 0) this.spawnInvuln[i] -= dt;
+
+      // Portador: lógica mínima — solo cruza el aro de luz en línea recta lenta ignorando todo lo demás
+      if (type === ENEMY_SCRIB_CARRIER && this.state[i] !== 1) {
+        this.carrierLife[i] -= dt;
+        const speed = 16;
+        this.vx[i] = this.rushDirX[i] * speed;
+        this.vy[i] = this.rushDirY[i] * speed;
+        this.x[i] += this.vx[i] * dt;
+        this.y[i] += this.vy[i] * dt;
+        const cdx = cx - this.x[i];
+        const cdy = cy - this.y[i];
+        const cdSq = cdx * cdx + cdy * cdy;
+        const exitDist = Math.max(260, ringRadius + 155);
+        if (cdSq > exitDist * exitDist || (this.carrierLife[i] <= 0 && cdSq > ringRadius * ringRadius)) {
+          this.remove(i);
+        }
+        continue;
+      }
 
       // Atrapado por la lengua: completamente paralizado e inofensivo
       if (this.state[i] === 1) {
@@ -1309,15 +1343,6 @@ export class EnemyPool {
 
       const insideLight = dist < ringRadius;
 
-      // Portador: vida limitada; si logra huir lejos de la luz, se desvanece silenciosamente
-      if (type === ENEMY_SCRIB_CARRIER) {
-        this.carrierLife[i] -= dt;
-        if (this.carrierLife[i] <= 0 && !insideLight) {
-          this.remove(i);
-          continue;
-        }
-      }
-
       if (this.chargeCooldown[i] > 0) this.chargeCooldown[i] -= dt;
 
       let accelX = 0;
@@ -1325,29 +1350,22 @@ export class EnemyPool {
 
       if (this.hitCooldown[i] <= 0) {
         if (type === ENEMY_SCRIB_CHARGER && this.chargeWindup[i] > 0) {
-          // Fase de aviso (se detiene, vibra y mantiene dirección bloqueada hacia el jugador)
+          // Solo vibra en sitio y luego salta en línea recta
           this.chargeWindup[i] -= dt;
           this.vx[i] *= Math.exp(-9.0 * dt);
           this.vy[i] *= Math.exp(-9.0 * dt);
-          this.angle[i] = Math.atan2(this.rushDirY[i], this.rushDirX[i]);
           if (this.chargeWindup[i] <= 0) {
-            this.rushTimer[i] = 0.46;
-            this.chargeCooldown[i] = 3.2;
-            this.vx[i] = this.rushDirX[i] * 92;
-            this.vy[i] = this.rushDirY[i] * 92;
+            this.rushTimer[i] = 0.44;
+            this.chargeCooldown[i] = 3.0;
+            this.vx[i] = this.rushDirX[i] * 94;
+            this.vy[i] = this.rushDirY[i] * 94;
           }
         } else if (this.rushTimer[i] > 0) {
-          // Estampida o embestida recta
+          // Estampida o salto recto
           this.rushTimer[i] -= dt;
           const dashForce = type === ENEMY_SCRIB_CHARGER ? 190 : 145;
           accelX += this.rushDirX[i] * dashForce;
           accelY += this.rushDirY[i] * dashForce;
-        } else if (type === ENEMY_SCRIB_CARRIER) {
-          // Portador: rodea el borde de la luz y huye cuando el jugador se acerca
-          const fleeBias = dist < 88 ? -0.92 : dist > ringRadius * 0.96 ? 0.35 : -0.18;
-          const carrierAccel = dist < 88 ? 64 : 36;
-          accelX += (nx * fleeBias + perpX * 0.95) * carrierAccel;
-          accelY += (ny * fleeBias + perpY * 0.95) * carrierAccel;
         } else {
           // El Embistidor inicia su carga cuando entra en distancia media dentro o cerca de la luz
           if (
@@ -1565,6 +1583,7 @@ export class EnemyPool {
     this.chargeWindup.fill(0);
     this.chargeCooldown.fill(0);
     this.carrierLife.fill(0);
+    this.spawnInvuln.fill(0);
     this.carrierSpawnTimer = 90;
     this.hpScale = 1;
     this.hpScaleByType.fill(1);

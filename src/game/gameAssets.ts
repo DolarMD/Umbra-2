@@ -2,6 +2,7 @@
 // Garantiza que suelo, borde sumi-e, sprites del Coloso y la pista inicial estén listos
 // antes de liberar el control al jugador.
 
+import { waitForBaguaSpritesPreload } from './baguaSprites';
 import { waitForBossSpritesPreload } from './bossSprites';
 import { waitForFloorPreload } from './floorAtlas';
 import { gameMusic } from './music';
@@ -23,6 +24,7 @@ export async function preloadGameAssets(onProgress?: GameLoadCallback): Promise<
     { label: 'Textura del suelo', promise: withTimeout(waitForFloorPreload(), 6000) },
     { label: 'Borde del aro', promise: withTimeout(waitForRimBrushPreload(), 6000) },
     { label: 'Silueta del coloso', promise: withTimeout(waitForBossSpritesPreload(), 7000) },
+    { label: 'Sello del Bagua', promise: withTimeout(waitForBaguaSpritesPreload(), 6000) },
     { label: 'Atmósfera sonora', promise: gameMusic.preloadInitialTrack(2400) },
   ];
 

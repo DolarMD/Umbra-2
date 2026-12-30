@@ -6,9 +6,9 @@ Documento de diseño para organizar la identidad temática, las categorías de m
 
 ## 1. Visión Temática (Gótico Ritualista)
 
-- **Atmósfera:** horror gótico, simbología ritualista y biología abisal — alejado de la fantasía elemental genérica (*fuego / agua / viento*).
-- **Paleta base:** blanco roto/hueso, piedra neutra y tinta/vacío absoluto de alto contraste (ver `REGLAS.md`).
-- **Acento cromático reservado (Rojo Sangre):** `#861A1E` / `#480F12` reservado de forma muy selectiva para momentos de impacto, sacrificio, élites y mutaciones de la Doctrina de Sangre — evitando saturar la pantalla para que conserve su fuerza visual.
+- **Atmósfera:** horror oscuro, gótico y **ritualista chino y japonés** — sellos de cinabrio, talismanes *ofuda* / *fu*, tinta *sumi-e*, incienso funerario, cuerdas *shimenawa*, puertas *torii* / santuarios olvidados y biología abisal (alejado de la fantasía elemental genérica de *fuego / agua / viento*).
+- **Paleta base:** papel hueso/blanco roto, piedra neutra y tinta/vacío absoluto de alto contraste (ver `REGLAS.md` y `ESTILO_VISUAL.md`).
+- **Acento cromático reservado (Rojo Sangre / Cinabrio):** `#861A1E` / `#480F12` reservado de forma muy selectiva para sellos rituales, momentos de impacto, sacrificio, élites y mutaciones de la Doctrina de Sangre — evitando saturar la pantalla para que conserve su fuerza visual.
 
 ---
 

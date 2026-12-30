@@ -263,6 +263,20 @@ export class GameEngine {
     }
   }
 
+  // Botón temporal de prueba para recorrer los niveles 0 -> 1..5 -> 0 de la Rueda del Bagua
+  cycleBaguaTestLevel(): void {
+    if (this.phase !== 'PLAYING' || this.userPaused) return;
+    const next = (this.creature.baguaWheelRank + 1) % 6;
+    this.creature.baguaWheelRank = next;
+    const slotIdx = this.activeSlots.indexOf('bagua_wheel');
+    if (next > 0) {
+      if (slotIdx === -1) this.activeSlots.push('bagua_wheel');
+    } else if (slotIdx !== -1) {
+      this.activeSlots.splice(slotIdx, 1);
+    }
+    this.emitHud();
+  }
+
   private applyProfilerToggles(): void {
     const m = this.profiler.toggleMask;
     this.renderer.setProfilerTogglesFull({
@@ -798,14 +812,15 @@ export class GameEngine {
           const ang = baseAng + (k / 3) * Math.PI * 2;
           const childIdx = enemies.spawnType(
             ENEMY_SCRIB_TANGLE,
-            sx + Math.cos(ang) * 9.5,
-            sy + Math.sin(ang) * 9.5,
+            sx + Math.cos(ang) * 12,
+            sy + Math.sin(ang) * 12,
             ang
           );
           if (childIdx !== -1) {
-            enemies.vx[childIdx] = Math.cos(ang) * 68;
-            enemies.vy[childIdx] = Math.sin(ang) * 68;
-            enemies.hitCooldown[childIdx] = 0.25;
+            enemies.vx[childIdx] = Math.cos(ang) * 74;
+            enemies.vy[childIdx] = Math.sin(ang) * 74;
+            enemies.hitCooldown[childIdx] = 0.35;
+            enemies.spawnInvuln[childIdx] = 0.55;
           }
         }
       }

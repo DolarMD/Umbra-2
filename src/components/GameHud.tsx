@@ -40,6 +40,7 @@ interface GameHudProps {
   onReturnToMenu: () => void;
   onToggleMusic: () => void;
   onToggleSfx: () => void;
+  onCycleBaguaTest?: () => void;
 }
 
 function formatClock(totalSeconds: number): string {
@@ -125,6 +126,7 @@ export function GameHud({
   onReturnToMenu,
   onToggleMusic,
   onToggleSfx,
+  onCycleBaguaTest,
 }: GameHudProps) {
   const [bossFrameFailed, setBossFrameFailed] = useState(false);
   const [pauseIconFailed, setPauseIconFailed] = useState(false);
@@ -454,6 +456,31 @@ export function GameHud({
           Toca y arrastra para moverte
         </p>
       )}
+
+      {/* Botón temporal de prueba para subir nivel de la Rueda del Bagua (0→1..5→0) */}
+      {hud.phase === 'PLAYING' && !hud.userPaused && onCycleBaguaTest && (() => {
+        const baguaLv = hud.mutationLevels.bagua_wheel ?? 0;
+        const nextLabel = baguaLv >= 5 ? '↻0' : `+${baguaLv + 1}`;
+        return (
+          <button
+            type="button"
+            onPointerDown={(e) => e.stopPropagation()}
+            onPointerMove={(e) => e.stopPropagation()}
+            onPointerUp={(e) => e.stopPropagation()}
+            onClick={onCycleBaguaTest}
+            aria-label={`Probar Rueda del Bagua, nivel actual ${baguaLv}`}
+            className="pointer-events-auto fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 z-15 flex h-9 items-center gap-2 border border-[#D8D2C6]/45 bg-[#060607]/85 px-2.5 text-[#EAE4D8] transition-transform duration-150 focus:outline-none focus-visible:ring-1 focus-visible:ring-[#EAE4D8]/80 active:scale-95"
+          >
+            <MutationIcon id="bagua_wheel" className="h-4 w-4" />
+            <span className="font-umbra-caps text-[10px] tracking-[0.12em] uppercase">
+              Bagua
+            </span>
+            <span className="font-mono text-[10px] tabular-nums text-[#C9C2B5]">
+              {baguaLv}/5 {nextLabel}
+            </span>
+          </button>
+        );
+      })()}
 
       {/* Selección de mutación: 3 losas rasgadas de papel negro y tinta seca */}
       {hud.phase === 'MUTATION' && !hud.userPaused && (
