@@ -1,0 +1,6 @@
+{
+  "name": "Umbra",
+  "description": "Prototipo móvil en PixiJS de una criatura procedural de tinta pixelada dentro de un aro de luz de corte duro.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
