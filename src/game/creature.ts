@@ -94,6 +94,7 @@ export class Creature {
   camX = 0;
   camY = 0;
   cameraZoom = CAMERA_ZOOM_START;
+  debugZoomOverride: number | null = null;
   private hitZoomPulse = 0;
 
   // Aro de luz dinámico con resorte elástico
@@ -616,6 +617,7 @@ export class Creature {
     this.camX = 0;
     this.camY = 0;
     this.cameraZoom = CAMERA_ZOOM_START;
+    this.debugZoomOverride = null;
     this.hitZoomPulse = 0;
     this.transcended = false;
     this.ringRadius = LIGHT_RING_START;
@@ -859,10 +861,13 @@ export class Creature {
     );
     const levelZoom = CAMERA_ZOOM_START * Math.pow(1 - ZOOM_OUT_PER_TIER, this.getZoomTier());
     const damageZoom = 1 + (1 - healthRatio) * CAMERA_DAMAGE_ZOOM_IN;
-    const targetZoom = Math.min(
-      CAMERA_ZOOM_MAX,
-      Math.max(CAMERA_ZOOM_MIN, levelZoom * damageZoom + this.hitZoomPulse)
-    );
+    const targetZoom =
+      this.debugZoomOverride !== null
+        ? Math.min(0.85, Math.max(0.24, this.debugZoomOverride))
+        : Math.min(
+            CAMERA_ZOOM_MAX,
+            Math.max(CAMERA_ZOOM_MIN, levelZoom * damageZoom + this.hitZoomPulse)
+          );
     this.cameraZoom += (targetZoom - this.cameraZoom) * (1 - Math.exp(-CAMERA_ZOOM_SPEED * dt));
 
     this.prevVx = this.vx;

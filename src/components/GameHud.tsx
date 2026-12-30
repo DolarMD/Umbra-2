@@ -2,7 +2,7 @@
 // selección de mutaciones, menú de pausa y pantalla final con assets de pincel seco.
 
 import { Music, Volume2, VolumeX } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { HudSnapshot } from '../game/gameState';
 import {
   DOCTRINE_META,
@@ -41,6 +41,15 @@ interface GameHudProps {
   onToggleMusic: () => void;
   onToggleSfx: () => void;
   onCycleBaguaTest?: () => void;
+  onSetDebugZoom?: (zoom: number | null) => void;
+  onSetDebugEnemyTarget?: (count: number | null) => void;
+  getDebugTestStats?: () => {
+    zoom: number;
+    zoomOverride: number | null;
+    enemies: number;
+    enemyTarget: number | null;
+    maxEnemies: number;
+  } | null;
 }
 
 function formatClock(totalSeconds: number): string {
@@ -127,11 +136,38 @@ export function GameHud({
   onToggleMusic,
   onToggleSfx,
   onCycleBaguaTest,
+  onSetDebugZoom,
+  onSetDebugEnemyTarget,
+  getDebugTestStats,
 }: GameHudProps) {
   const [bossFrameFailed, setBossFrameFailed] = useState(false);
   const [pauseIconFailed, setPauseIconFailed] = useState(false);
   const xpTargetRef = useRef<HTMLDivElement | null>(null);
   const shardTargetRef = useRef<HTMLDivElement | null>(null);
+  const [enemyDraft, setEnemyDraft] = useState('');
+  const [debugStats, setDebugStats] = useState({
+    zoom: 0.58,
+    zoomOverride: null as number | null,
+    enemies: 0,
+    enemyTarget: null as number | null,
+    maxEnemies: 450,
+  });
+
+  const showTestControls =
+    hud.phase === 'PLAYING' &&
+    !hud.userPaused &&
+    Boolean(onSetDebugZoom || onSetDebugEnemyTarget);
+
+  useEffect(() => {
+    if (!showTestControls || !getDebugTestStats) return;
+    const sync = () => {
+      const next = getDebugTestStats();
+      if (next) setDebugStats(next);
+    };
+    sync();
+    const id = window.setInterval(sync, 300);
+    return () => window.clearInterval(id);
+  }, [showTestControls, getDebugTestStats]);
 
   const progress = Math.min(1, hud.nextThreshold > 0 ? hud.eaten / hud.nextThreshold : 0);
   const bossRatio = Math.max(0, Math.min(1, hud.bossMaxHp > 0 ? hud.bossHp / hud.bossMaxHp : 0));
@@ -449,7 +485,7 @@ export function GameHud({
       {hud.phase === 'PLAYING' && !hud.userPaused && (
         <p
           aria-hidden={touched}
-          className={`pointer-events-none fixed inset-x-0 bottom-0 z-10 flex justify-center pb-[max(2.25rem,env(safe-area-inset-bottom))] font-umbra-serif text-[15px] tracking-[0.06em] text-[#EAE4D8]/60 transition-opacity duration-300 ${
+          className={`pointer-events-none fixed inset-x-0 bottom-0 z-10 flex justify-center pb-[max(5.5rem,calc(env(safe-area-inset-bottom)+4.5rem))] font-umbra-serif text-[15px] tracking-[0.06em] text-[#EAE4D8]/60 transition-opacity duration-300 ${
             touched ? 'opacity-0' : 'opacity-100'
           }`}
         >
@@ -479,6 +515,132 @@ export function GameHud({
               {baguaLv}/5 {nextLabel}
             </span>
           </button>
+        );
+      })()}
+
+      {/* Controles temporales de prueba: Zoom libre y cantidad orgánica de enemigos */}
+      {showTestControls && (() => {
+        const currentZoom = debugStats.zoomOverride ?? debugStats.zoom;
+        const isZoomFixed = debugStats.zoomOverride !== null;
+        const isEnemyFixed = debugStats.enemyTarget !== null;
+        const stepZoom = (delta: number) => {
+          if (!onSetDebugZoom) return;
+          const next = Math.max(0.24, Math.min(0.85, Math.round((currentZoom + delta) * 100) / 100));
+          onSetDebugZoom(next);
+          setDebugStats((prev) => ({ ...prev, zoomOverride: next }));
+        };
+        const resetZoom = () => {
+          onSetDebugZoom?.(null);
+          setDebugStats((prev) => ({ ...prev, zoomOverride: null }));
+        };
+        const applyEnemyTarget = () => {
+          if (!onSetDebugEnemyTarget) return;
+          const raw = enemyDraft.trim();
+          if (raw === '') {
+            onSetDebugEnemyTarget(null);
+            setDebugStats((prev) => ({ ...prev, enemyTarget: null }));
+            return;
+          }
+          const parsed = Number(raw);
+          if (!Number.isFinite(parsed)) return;
+          const clamped = Math.max(0, Math.min(debugStats.maxEnemies, Math.round(parsed)));
+          onSetDebugEnemyTarget(clamped);
+          setEnemyDraft(String(clamped));
+          setDebugStats((prev) => ({ ...prev, enemyTarget: clamped }));
+        };
+        const clearEnemyTarget = () => {
+          onSetDebugEnemyTarget?.(null);
+          setEnemyDraft('');
+          setDebugStats((prev) => ({ ...prev, enemyTarget: null }));
+        };
+        return (
+          <div
+            onPointerDown={(e) => e.stopPropagation()}
+            onPointerMove={(e) => e.stopPropagation()}
+            onPointerUp={(e) => e.stopPropagation()}
+            className="pointer-events-auto fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-15 flex flex-col items-end gap-1.5 text-[#EAE4D8]"
+          >
+            {onSetDebugZoom && (
+              <div className="flex h-8 items-center border border-[#D8D2C6]/45 bg-[#060607]/85">
+                <button
+                  type="button"
+                  onClick={() => stepZoom(-0.04)}
+                  aria-label="Alejar cámara (ver más mapa)"
+                  className="flex h-full w-8 items-center justify-center font-mono text-[14px] text-[#EAE4D8] active:bg-[#EAE4D8]/15"
+                >
+                  −
+                </button>
+                <button
+                  type="button"
+                  onClick={resetZoom}
+                  aria-label={isZoomFixed ? 'Volver al zoom automático' : 'Zoom automático activo'}
+                  className={`flex h-full items-center gap-1 border-x border-[#D8D2C6]/25 px-2 font-mono text-[10px] tabular-nums ${
+                    isZoomFixed ? 'text-[#F2ECE1]' : 'text-[#C9C2B5]'
+                  }`}
+                >
+                  <span>Z {currentZoom.toFixed(2)}</span>
+                  <span className="text-[8px] tracking-[0.06em] uppercase opacity-70">
+                    {isZoomFixed ? 'FIX' : 'AUTO'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => stepZoom(0.04)}
+                  aria-label="Acercar cámara (más claustrofóbico)"
+                  className="flex h-full w-8 items-center justify-center font-mono text-[14px] text-[#EAE4D8] active:bg-[#EAE4D8]/15"
+                >
+                  +
+                </button>
+              </div>
+            )}
+
+            {onSetDebugEnemyTarget && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  applyEnemyTarget();
+                }}
+                className="flex h-8 items-center border border-[#D8D2C6]/45 bg-[#060607]/85"
+              >
+                <span
+                  aria-label={`${debugStats.enemies} enemigos activos`}
+                  className="px-2 font-mono text-[10px] tabular-nums text-[#C9C2B5]"
+                >
+                  {debugStats.enemies}
+                  {isEnemyFixed ? `/${debugStats.enemyTarget}` : ''}
+                </span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={debugStats.maxEnemies}
+                  value={enemyDraft}
+                  placeholder={`0-${debugStats.maxEnemies}`}
+                  aria-label="Cantidad objetivo de enemigos"
+                  onKeyDown={(e) => e.stopPropagation()}
+                  onChange={(e) => setEnemyDraft(e.target.value)}
+                  className="h-full w-13 border-x border-[#D8D2C6]/25 bg-transparent px-1.5 text-center font-mono text-[11px] tabular-nums text-[#F2ECE1] placeholder:text-[#D8D2C6]/35 focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                />
+                <button
+                  type="submit"
+                  aria-label="Aplicar cantidad de enemigos"
+                  className="flex h-full items-center justify-center px-2 font-umbra-caps text-[9px] tracking-[0.12em] uppercase text-[#EAE4D8] active:bg-[#EAE4D8]/15"
+                >
+                  OK
+                </button>
+                {isEnemyFixed && (
+                  <button
+                    type="button"
+                    onClick={clearEnemyTarget}
+                    aria-label="Volver al spawn automático"
+                    className="flex h-full items-center justify-center border-l border-[#D8D2C6]/25 px-2 font-mono text-[10px] text-[#C9787B] active:bg-[#9E2126]/20"
+                  >
+                    ×
+                  </button>
+                )}
+              </form>
+            )}
+          </div>
         );
       })()}
 

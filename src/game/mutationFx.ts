@@ -78,11 +78,11 @@ export const LARVA_SPEED_TABLE = [0, 105, 118, 132, 148, 165] as const;
 export const LARVA_CHAIN_CHANCE_TABLE = [0, 0, 0.25, 0.4, 0.55, 0.7] as const;
 
 // Rueda del Bagua: radio visible, velocidad angular, daño periódico y pulso rítmico de empuje (no constante)
-export const BAGUA_RADIUS_TABLE = [0, 38, 48, 59, 71, 84] as const;
+export const BAGUA_RADIUS_TABLE = [0, 44, 56, 69, 83, 98] as const;
 export const BAGUA_SPEED_TABLE = [0, 0.52, 0.88, 1.32, 1.85, 2.5] as const;
-export const BAGUA_DMG_TABLE = [0, 68, 98, 136, 184, 250] as const;
+export const BAGUA_DMG_TABLE = [0, 50, 72, 100, 138, 188] as const;
 export const BAGUA_HIT_CD_TABLE = [0, 0.44, 0.38, 0.32, 0.27, 0.22] as const;
-export const BAGUA_KNOCK_INTERVAL_TABLE = [0, 2.45, 2.15, 1.88, 1.62, 1.38] as const;
+export const BAGUA_KNOCK_INTERVAL_TABLE = [0, 3.2, 2.85, 2.5, 2.2, 1.9] as const;
 export const BAGUA_KNOCK_FORCE_TABLE = [0, 46, 56, 66, 78, 92] as const;
 export const BAGUA_TRANSITION_DUR = 0.78;
 export const BAGUA_FADE_OUT_DUR = 0.36;

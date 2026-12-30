@@ -261,6 +261,16 @@ export default function App() {
   const handleCycleBaguaTest = useCallback(() => {
     engineRef.current?.cycleBaguaTestLevel();
   }, []);
+  const handleSetDebugZoom = useCallback((zoom: number | null) => {
+    engineRef.current?.setDebugZoom(zoom);
+  }, []);
+  const handleSetDebugEnemyTarget = useCallback((count: number | null) => {
+    engineRef.current?.setDebugEnemyTarget(count);
+  }, []);
+  const getDebugTestStats = useCallback(
+    () => engineRef.current?.getDebugTestStats() ?? null,
+    []
+  );
 
   const handleTogglePause = useCallback(() => {
     setInspectedId(null);
@@ -341,6 +351,9 @@ export default function App() {
             onToggleMusic={() => setMusicMuted(gameMusic.toggleMute())}
             onToggleSfx={() => setMuted(gameAudio.toggleMute())}
             onCycleBaguaTest={handleCycleBaguaTest}
+            onSetDebugZoom={handleSetDebugZoom}
+            onSetDebugEnemyTarget={handleSetDebugEnemyTarget}
+            getDebugTestStats={getDebugTestStats}
           />
 
           {/* Profiler móvil plegable con reporte copiable (controlable desde Configuración) */}

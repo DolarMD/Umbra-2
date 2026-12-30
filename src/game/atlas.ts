@@ -372,28 +372,70 @@ export class GameAtlas {
 
     // Orientación base hacia la derecha (+X): PixiJS rota el sprite según enemies.angle[i]
     if (col === ENEMY_SCRIB_TANGLE) {
-      s.drawDisk(cx + breath * 0.4, cy, (edible ? 3.2 : 5.0) + breath * 0.45, bodyCol, minX, minY, maxX, maxY);
-      const lines = edible ? 12 : 18;
-      let px = cx + 4.5 + Math.cos(phase) * 0.8;
-      let py = cy + Math.sin(phase) * 0.8;
+      // Cuerpo mucho más tupido y oscuro dentro de la celda de 48x48 (sin costo extra de CPU)
+      s.drawDisk(cx + breath * 0.4, cy, (edible ? 6.2 : 9.4) + breath * 0.55, bodyCol, minX, minY, maxX, maxY);
+      const lobes = edible ? 3 : 4;
+      for (let b = 0; b < lobes; b++) {
+        const hb = hash2i(baseSeed, b * 43 + 11);
+        const ba = (b / lobes) * Math.PI * 2 + Math.sin(phase + b * 1.4) * 0.25;
+        const br = (edible ? 3.4 : 4.8) + ((hb & 7) / 7) * 1.4;
+        const bDist = edible ? 3.4 : 4.6;
+        s.drawDisk(
+          cx + Math.cos(ba) * bDist,
+          cy + Math.sin(ba) * bDist,
+          br,
+          bodyCol,
+          minX,
+          minY,
+          maxX,
+          maxY
+        );
+      }
+      const lines = edible ? 18 : 28;
+      let px = cx + 6.0 + Math.cos(phase) * 0.9;
+      let py = cy + Math.sin(phase) * 0.9;
       for (let k = 0; k < lines; k++) {
         const hk = hash2i(baseSeed, k * 29 + 3);
         const baseA = ((hk & 0xff) / 255) * Math.PI * 2;
-        const a = baseA + Math.sin(phase + k * 0.9) * 0.22;
-        const baseRad = 4.6 + (((hk >>> 8) & 0xff) / 255) * 9.8;
-        const rad = baseRad + Math.cos(phase + k * 1.15) * 1.6;
-        const bias = k < 4 ? 3.8 : 0;
+        const a = baseA + Math.sin(phase + k * 0.9) * 0.2;
+        const baseRad = (edible ? 6.5 : 7.8) + (((hk >>> 8) & 0xff) / 255) * (edible ? 9.5 : 11.4);
+        const rad = Math.min(20.5, baseRad + Math.cos(phase + k * 1.15) * 1.5);
+        const bias = k < 5 ? 3.0 : 0;
         const nx = cx + Math.cos(a) * rad + bias;
         const ny = cy + Math.sin(a) * rad;
-        s.drawScribLine(px, py, nx, ny, bodyCol, skipSeed + k * 5, (k < 9 || (k & 1) === 0) && !edible, minX, minY, maxX, maxY);
+        s.drawScribLine(
+          px,
+          py,
+          nx,
+          ny,
+          bodyCol,
+          skipSeed + k * 5,
+          !edible ? k < 24 : (k & 1) === 0,
+          minX,
+          minY,
+          maxX,
+          maxY
+        );
         px = nx;
         py = ny;
       }
       for (let side = -1; side <= 1; side += 2) {
-        const wag = Math.sin(phase + side * 0.9) * 1.8;
-        s.drawScribLine(cx + 5.0, cy + side * 2.2, cx + 14.5 + Math.cos(phase) * 1.1, cy + side * 3.8 + wag, bodyCol, skipSeed + side + 8, !edible, minX, minY, maxX, maxY);
+        const wag = Math.sin(phase + side * 0.9) * 2.1;
+        s.drawScribLine(
+          cx + 6.2,
+          cy + side * 2.8,
+          cx + 19.2 + Math.cos(phase) * 1.1,
+          cy + side * 4.8 + wag,
+          bodyCol,
+          skipSeed + side + 8,
+          !edible,
+          minX,
+          minY,
+          maxX,
+          maxY
+        );
       }
-      if (edible && (boil & 1) === 0) s.stampCornerMarks(cx, cy, 12, COL_BONE_GRAIN, minX, minY, maxX, maxY);
+      if (edible && (boil & 1) === 0) s.stampCornerMarks(cx, cy, 14, COL_BONE_GRAIN, minX, minY, maxX, maxY);
     } else if (col === ENEMY_SCRIB_SPIKE) {
       s.drawDisk(cx, cy, (edible ? 3.6 : 5.6) + breath * 0.5, bodyCol, minX, minY, maxX, maxY);
       const spikes = edible ? 12 : 18;

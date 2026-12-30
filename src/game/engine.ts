@@ -134,6 +134,7 @@ export class GameEngine {
   private waveAtmosphere = 0;
   private waveHudCooldown = 0;
   private lastWaveKillsHud = -1;
+  private debugEnemyTarget: number | null = null;
 
   private rafId = 0;
   private lastTime = 0;
@@ -275,6 +276,36 @@ export class GameEngine {
       this.activeSlots.splice(slotIdx, 1);
     }
     this.emitHud();
+  }
+
+  // Controles temporales de prueba: zoom libre y objetivo orgánico de enemigos
+  setDebugZoom(zoom: number | null): void {
+    this.creature.debugZoomOverride =
+      zoom === null ? null : Math.max(0.24, Math.min(0.85, Math.round(zoom * 100) / 100));
+  }
+
+  setDebugEnemyTarget(count: number | null): void {
+    if (count === null || !Number.isFinite(count)) {
+      this.debugEnemyTarget = null;
+      return;
+    }
+    this.debugEnemyTarget = Math.max(0, Math.min(ENEMY_POOL_SIZE, Math.round(count)));
+  }
+
+  getDebugTestStats(): {
+    zoom: number;
+    zoomOverride: number | null;
+    enemies: number;
+    enemyTarget: number | null;
+    maxEnemies: number;
+  } {
+    return {
+      zoom: this.creature.cameraZoom,
+      zoomOverride: this.creature.debugZoomOverride,
+      enemies: this.enemies.activeCount,
+      enemyTarget: this.debugEnemyTarget,
+      maxEnemies: ENEMY_POOL_SIZE,
+    };
   }
 
   private applyProfilerToggles(): void {
@@ -537,6 +568,7 @@ export class GameEngine {
     this.waveAtmosphere = 0;
     this.waveHudCooldown = 0;
     this.lastWaveKillsHud = -1;
+    this.debugEnemyTarget = null;
     this.director.reset();
     this.enemies.seedOpening(this.creature.x, this.creature.y);
     this.input.reset();
@@ -1191,16 +1223,33 @@ export class GameEngine {
         this.director.consumePendingEvent();
       }
       const bossQuiet = this.boss.deathSeqActive === 1 || this.boss.transcendPauseTimer > 0;
+      let effMinEnemies = bossQuiet ? 0 : this.director.minEnemies;
+      let effMaxEnemies = bossQuiet ? 0 : this.director.maxEnemies;
+      let effSpawnInterval = this.director.spawnInterval;
+      let effBurstSize = bossQuiet ? 0 : this.director.burstSize;
+      if (!bossQuiet && this.debugEnemyTarget !== null) {
+        effMinEnemies = this.debugEnemyTarget;
+        effMaxEnemies = this.debugEnemyTarget;
+        const deficit = this.debugEnemyTarget - this.enemies.activeCount;
+        if (deficit > 0) {
+          // Aparición orgánica en ráfagas suaves (sin volcar todos en el mismo frame)
+          effSpawnInterval = 0.24;
+          effBurstSize = Math.min(5, Math.max(1, Math.ceil(deficit / 18)));
+        } else {
+          effSpawnInterval = 0.5;
+          effBurstSize = 0;
+        }
+      }
       this.enemies.update(
         dt,
         this.creature.x,
         this.creature.y,
         this.creature.ringRadius,
         this.director.allowedMask,
-        bossQuiet ? 0 : this.director.minEnemies,
-        bossQuiet ? 0 : this.director.maxEnemies,
-        this.director.spawnInterval,
-        bossQuiet ? 0 : this.director.burstSize,
+        effMinEnemies,
+        effMaxEnemies,
+        effSpawnInterval,
+        effBurstSize,
         this.director.spawnPattern,
         this.director.tideSpeedMul,
         this.handleEnemyHitPlayer,

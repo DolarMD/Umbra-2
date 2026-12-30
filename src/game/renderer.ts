@@ -60,6 +60,7 @@ import {
   ENEMY_SCRIB_CARRIER,
   ENEMY_SCRIB_CHARGER,
   ENEMY_SCRIB_MOTHER,
+  ENEMY_SCRIB_TANGLE,
   ENEMY_SCRIB_WORM,
   EnemyPool,
   PreyPool,
@@ -4410,7 +4411,7 @@ export class GameRenderer {
       es.texture = atlas.getEnemyTexture(type, boil, state);
       es.position.set(ex + jx, ey + jy);
       es.rotation = enemies.angle[i];
-      const sc = type === ENEMY_SCRIB_MOTHER ? 1.18 : 1.0;
+      const sc = type === ENEMY_SCRIB_MOTHER ? 1.18 : type === ENEMY_SCRIB_TANGLE ? 1.42 : 1.0;
       if (es.scale.x !== sc) es.scale.set(sc, sc);
       if (!es.visible) es.visible = true;
 
