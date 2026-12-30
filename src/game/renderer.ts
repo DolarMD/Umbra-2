@@ -18,8 +18,6 @@ import {
 } from 'pixi.js';
 import {
   ATLAS_BOIL_FRAMES,
-  ATLAS_WORM_MID_COL,
-  ATLAS_WORM_TAIL_COL,
   DEATH_FRAMES,
   GameAtlas,
   PROJ_FRAMES,
@@ -138,7 +136,6 @@ const ECHO_BUF_SIZE = 64;
 const ECHO_BUF_HALF = ECHO_BUF_SIZE * 0.5;
 const MB_BUF_SIZE = 144;
 const MB_BUF_HALF = MB_BUF_SIZE * 0.5;
-const WORM_EXTRA_POOL_SIZE = 220;
 const RING_MASK_VERTS = 64;
 const TEMP_RING_VERTS = 24;
 const RIM_MESH_SEGS = 96;
@@ -339,7 +336,6 @@ export class GameRenderer {
   private brightProjLayer: Container | null = null;
   private brightProjSprites: Sprite[] = [];
   private enemySprites: Sprite[] = [];
-  private wormExtraSprites: Sprite[] = [];
   private deathSprites: Sprite[] = [];
   private projSprites: Sprite[] = [];
   private glowSource: CanvasSource | null = null;
@@ -810,16 +806,6 @@ export class GameRenderer {
       es.visible = false;
       hordeLayer.addChild(es);
       this.enemySprites[i] = es;
-    }
-
-    const defaultSegTex = atlas.getEnemyTexture(ATLAS_WORM_MID_COL, 0, 0);
-    this.wormExtraSprites = new Array<Sprite>(WORM_EXTRA_POOL_SIZE);
-    for (let i = 0; i < WORM_EXTRA_POOL_SIZE; i++) {
-      const ws = new Sprite(defaultSegTex);
-      ws.anchor.set(0.5, 0.5);
-      ws.visible = false;
-      hordeLayer.addChild(ws);
-      this.wormExtraSprites[i] = ws;
     }
 
     const defaultDeathTex = atlas.getDeathTexture(0, 0);
@@ -4365,7 +4351,6 @@ export class GameRenderer {
     if (!atlas) return;
 
     const eSprites = this.enemySprites;
-    const wSprites = this.wormExtraSprites;
     const pSprites = this.projSprites;
     const bpSprites = this.brightProjSprites;
 
@@ -4373,7 +4358,6 @@ export class GameRenderer {
     const enemyCullRSq = enemyCullR * enemyCullR;
     let drawn = 0;
     let culled = 0;
-    let wormCursor = 0;
 
     for (let i = 0; i < enemies.capacity; i++) {
       const es = eSprites[i];
@@ -4411,35 +4395,14 @@ export class GameRenderer {
       es.texture = atlas.getEnemyTexture(type, boil, state);
       es.position.set(ex + jx, ey + jy);
       es.rotation = enemies.angle[i];
-      const sc = type === ENEMY_SCRIB_MOTHER ? 1.18 : type === ENEMY_SCRIB_TANGLE ? 1.42 : 1.0;
+      const sc =
+        type === ENEMY_SCRIB_MOTHER
+          ? 1.18
+          : type === ENEMY_SCRIB_TANGLE || type === ENEMY_SCRIB_WORM
+            ? 1.42
+            : 1.0;
       if (es.scale.x !== sc) es.scale.set(sc, sc);
       if (!es.visible) es.visible = true;
-
-      if (type === ENEMY_SCRIB_WORM) {
-        const s1x = enemies.seg1X[i] - camX + jx * 0.5;
-        const s1y = enemies.seg1Y[i] - camY + jy * 0.5;
-        if (wormCursor < WORM_EXTRA_POOL_SIZE) {
-          const ws1 = wSprites[wormCursor++];
-          ws1.texture = atlas.getEnemyTexture(ATLAS_WORM_MID_COL, boil, state);
-          ws1.position.set(s1x, s1y);
-          ws1.rotation = Math.atan2(ey - s1y, ex - s1x);
-          if (!ws1.visible) ws1.visible = true;
-        }
-        if (wormCursor < WORM_EXTRA_POOL_SIZE) {
-          const s2x = enemies.seg2X[i] - camX;
-          const s2y = enemies.seg2Y[i] - camY;
-          const ws2 = wSprites[wormCursor++];
-          ws2.texture = atlas.getEnemyTexture(ATLAS_WORM_TAIL_COL, boil, state);
-          ws2.position.set(s2x, s2y);
-          ws2.rotation = Math.atan2(s1y - s2y, s1x - s2x);
-          if (!ws2.visible) ws2.visible = true;
-        }
-      }
-    }
-
-    for (let w = wormCursor; w < WORM_EXTRA_POOL_SIZE; w++) {
-      const ws = wSprites[w];
-      if (ws.visible) ws.visible = false;
     }
 
     const dSprites = this.deathSprites;
@@ -5571,7 +5534,6 @@ export class GameRenderer {
     this.destroyed = true;
     this.stainSprites.length = 0;
     this.enemySprites.length = 0;
-    this.wormExtraSprites.length = 0;
     this.deathSprites.length = 0;
     this.projSprites.length = 0;
     this.projGlowSprites.length = 0;

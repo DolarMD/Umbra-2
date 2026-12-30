@@ -28,11 +28,10 @@ import {
 } from './entities';
 
 export const ATLAS_CELL = 48;
-export const ATLAS_COLS = 13; // 0..10 arquetipos, 11=worm seg1, 12=worm seg2
+export const ATLAS_COLS = 11; // 0..10 arquetipos (un solo sprite por enemigo)
 export const ATLAS_BOIL_FRAMES = 6;
 export const ATLAS_STATES = 3; // 0=normal, 1=comestible, 2=destello de daño
-export const ATLAS_WORM_MID_COL = 11;
-export const ATLAS_WORM_TAIL_COL = 12;
+const COL_BONE_STROKE = 0xffc6d2d8; // #D8D2C6 en ABGR: trazos hueso nítidos dentro del núcleo negro
 
 export const PROJ_FRAMES = 6;
 export const DEATH_CELL = 48;
@@ -489,40 +488,98 @@ export class GameAtlas {
         s.drawScribLine(cx + 4.8, cy + side * 3.0, cx + 14.5, cy + side * 1.4 + whip, bodyCol, skipSeed + side + 4, !edible, minX, minY, maxX, maxY);
       }
       if (edible && (boil & 1) === 0) s.stampCornerMarks(cx, cy, 13, COL_BONE_GRAIN, minX, minY, maxX, maxY);
-    } else if (col === ENEMY_SCRIB_WORM || col === ATLAS_WORM_MID_COL || col === ATLAS_WORM_TAIL_COL) {
-      const seg = col === ENEMY_SCRIB_WORM ? 0 : col === ATLAS_WORM_MID_COL ? 1 : 2;
-      const segPhase = phase - seg * 0.9;
-      const rS = (seg === 0 ? 7.4 : seg === 1 ? 6.0 : 4.5) + Math.sin(segPhase) * 0.5;
-      s.drawDisk(cx, cy, rS * (edible ? 0.5 : 0.72), bodyCol, minX, minY, maxX, maxY);
-      if (seg < 2) {
-        s.drawTaperedLine(cx, cy, cx - 9.5, cy, edible ? 2.1 : 3.8, edible ? 1.5 : 2.6, bodyCol, minX, minY, maxX, maxY);
-      }
-      const loops = edible ? 5 : 9;
-      for (let k = 0; k < loops; k++) {
-        const hk = hash2i(baseSeed, seg * 53 + k * 19 + 4);
-        const a0 = ((hk & 0xff) / 255) * Math.PI * 2 + Math.sin(segPhase + k) * 0.14;
-        const a1 = a0 + 1.9 + (((hk >>> 8) & 0x1f) / 31) * 1.4;
-        s.drawScribLine(
-          cx + Math.cos(a0) * rS,
-          cy + Math.sin(a0) * rS,
-          cx + Math.cos(a1) * (rS + 2.0),
-          cy + Math.sin(a1) * (rS + 2.0),
+    } else if (col === ENEMY_SCRIB_WORM) {
+      // Variante de Maraña (1 solo sprite): exterior 100% tinta negra tupida y trazos hueso dentro del núcleo
+      s.drawDisk(cx + breath * 0.4, cy, (edible ? 6.4 : 9.6) + breath * 0.55, bodyCol, minX, minY, maxX, maxY);
+      const lobes = edible ? 3 : 4;
+      for (let b = 0; b < lobes; b++) {
+        const hb = hash2i(baseSeed, b * 37 + 19);
+        const ba = (b / lobes) * Math.PI * 2 + 0.35 + Math.sin(phase + b * 1.5) * 0.24;
+        const br = (edible ? 3.5 : 5.0) + ((hb & 7) / 7) * 1.3;
+        const bDist = edible ? 3.3 : 4.5;
+        s.drawDisk(
+          cx + Math.cos(ba) * bDist,
+          cy + Math.sin(ba) * bDist,
+          br,
           bodyCol,
-          skipSeed + k * 4,
-          seg < 2 && k < 5 && !edible,
           minX,
           minY,
           maxX,
           maxY
         );
       }
-      if (seg === 0) {
-        for (let side = -1; side <= 1; side += 2) {
-          const snap = Math.sin(phase) * side * 1.4;
-          s.drawScribLine(cx + 4.2, cy + side * 2.2, cx + 13.0, cy + side * 4.4 + snap, bodyCol, 0, !edible, minX, minY, maxX, maxY);
-        }
-        if (edible && (boil & 1) === 0) s.stampCornerMarks(cx, cy, 11, COL_BONE_GRAIN, minX, minY, maxX, maxY);
+      const lines = edible ? 18 : 28;
+      let px = cx + 6.0 + Math.cos(phase) * 0.9;
+      let py = cy + Math.sin(phase) * 0.9;
+      for (let k = 0; k < lines; k++) {
+        const hk = hash2i(baseSeed, k * 31 + 7);
+        const baseA = ((hk & 0xff) / 255) * Math.PI * 2;
+        const a = baseA + Math.sin(phase + k * 0.95) * 0.2;
+        const baseRad = (edible ? 6.5 : 7.8) + (((hk >>> 8) & 0xff) / 255) * (edible ? 9.5 : 11.4);
+        const rad = Math.min(20.5, baseRad + Math.cos(phase + k * 1.15) * 1.45);
+        const bias = k < 5 ? 3.0 : 0;
+        const nx = cx + Math.cos(a) * rad + bias;
+        const ny = cy + Math.sin(a) * rad;
+        s.drawScribLine(
+          px,
+          py,
+          nx,
+          ny,
+          bodyCol,
+          skipSeed + k * 5,
+          !edible ? k < 24 : (k & 1) === 0,
+          minX,
+          minY,
+          maxX,
+          maxY
+        );
+        px = nx;
+        py = ny;
       }
+      for (let side = -1; side <= 1; side += 2) {
+        const wag = Math.sin(phase + side * 0.9) * 2.1;
+        s.drawScribLine(
+          cx + 6.2,
+          cy + side * 2.8,
+          cx + 19.2 + Math.cos(phase) * 1.1,
+          cy + side * 4.8 + wag,
+          bodyCol,
+          skipSeed + side + 8,
+          !edible,
+          minX,
+          minY,
+          maxX,
+          maxY
+        );
+      }
+      // Trazos finos color hueso confinados estrictamente al núcleo oscuro (nunca en el borde exterior)
+      if (!flash) {
+        const wob = Math.sin(phase) * 0.55;
+        const innerStrokes = edible ? 3 : 5;
+        for (let st = 0; st < innerStrokes; st++) {
+          const hs = hash2i(baseSeed, st * 53 + 23);
+          const offY = -4.2 + st * (edible ? 3.4 : 2.1) + ((hs & 3) - 1.5) * 0.35;
+          const slant = (st % 2 === 0 ? 1 : -1) * 1.65;
+          const x0 = cx - 4.4 + (((hs >>> 4) & 7) / 7) * 1.8 + wob * (st & 1 ? 1 : -1);
+          const x1 = cx + 2.6 + (((hs >>> 8) & 7) / 7) * 2.2 + wob * 0.6;
+          const y0 = cy + offY - slant * 0.55;
+          const y1 = cy + offY + slant * 0.55;
+          s.drawScribLine(
+            x0,
+            y0,
+            x1,
+            y1,
+            COL_BONE_STROKE,
+            skipSeed + st * 17 + 1,
+            false,
+            minX,
+            minY,
+            maxX,
+            maxY
+          );
+        }
+      }
+      if (edible && (boil & 1) === 0) s.stampCornerMarks(cx, cy, 14, COL_BONE_GRAIN, minX, minY, maxX, maxY);
     } else if (col === ENEMY_SCRIB_SLASH) {
       s.drawTaperedLine(cx - 8.2, cy, cx + 9.5 + breath * 0.9, cy, edible ? 4.2 : 6.4, edible ? 1.5 : 2.3, bodyCol, minX, minY, maxX, maxY);
       const rows = edible ? 8 : 13;

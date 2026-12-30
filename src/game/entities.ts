@@ -547,10 +547,6 @@ export class EnemyPool {
   readonly stainDmgTimer: Float32Array;
   readonly rimBurnTimer: Float32Array;
   readonly phase: Float32Array;
-  readonly seg1X: Float32Array;
-  readonly seg1Y: Float32Array;
-  readonly seg2X: Float32Array;
-  readonly seg2Y: Float32Array;
   readonly hesitateTimer: Float32Array;
   readonly rushTimer: Float32Array;
   readonly rushDirX: Float32Array;
@@ -624,10 +620,6 @@ export class EnemyPool {
     this.stainDmgTimer = new Float32Array(capacity);
     this.rimBurnTimer = new Float32Array(capacity);
     this.phase = new Float32Array(capacity);
-    this.seg1X = new Float32Array(capacity);
-    this.seg1Y = new Float32Array(capacity);
-    this.seg2X = new Float32Array(capacity);
-    this.seg2Y = new Float32Array(capacity);
     this.hesitateTimer = new Float32Array(capacity);
     this.rushTimer = new Float32Array(capacity);
     this.rushDirX = new Float32Array(capacity);
@@ -822,15 +814,6 @@ export class EnemyPool {
       this.radius[i] = r;
       this.hp[i] = scaledHp;
       this.maxHp[i] = scaledHp;
-
-      // Inicializar segmentos de cola atrás de la cabeza
-      const bx = Math.cos(headingAngle + Math.PI);
-      const by = Math.sin(headingAngle + Math.PI);
-      const segLen = 9.2;
-      this.seg1X[i] = x + bx * segLen;
-      this.seg1Y[i] = y + by * segLen;
-      this.seg2X[i] = x + bx * segLen * 2;
-      this.seg2Y[i] = y + by * segLen * 2;
 
       this.active[i] = 1;
       this.activeCount++;
@@ -1171,13 +1154,6 @@ export class EnemyPool {
       this.radius[i] = getEnemyBaseRadius(nextType);
     }
 
-    const bx = Math.cos(headAng + Math.PI);
-    const by = Math.sin(headAng + Math.PI);
-    const segLen = 9.2;
-    this.seg1X[i] = nx + bx * segLen;
-    this.seg1Y[i] = ny + by * segLen;
-    this.seg2X[i] = nx + bx * segLen * 2;
-    this.seg2Y[i] = ny + by * segLen * 2;
     this.recycledCount++;
   }
 
@@ -1308,7 +1284,6 @@ export class EnemyPool {
 
       // Atrapado por la lengua: completamente paralizado e inofensivo
       if (this.state[i] === 1) {
-        this.updateTailSegments(i, type);
         continue;
       }
 
@@ -1534,10 +1509,6 @@ export class EnemyPool {
         this.angle[i] += diff * Math.min(1, dt * 9.5);
       }
 
-      if (type === ENEMY_SCRIB_WORM) {
-        this.updateTailSegments(i, type);
-      }
-
       const hitRadius = this.radius[i] + 5.0;
       if (type !== ENEMY_SCRIB_CARRIER && this.hitCooldown[i] <= 0 && dist < hitRadius) {
         this.hitCooldown[i] = 1.05;
@@ -1546,27 +1517,6 @@ export class EnemyPool {
         onHit(nx, ny);
       }
     }
-  }
-
-  private updateTailSegments(i: number, _type: number): void {
-    const segLen = 9.2;
-    const wiggle = Math.sin(this.phase[i] * 1.35) * 1.85;
-    const perpX = -Math.sin(this.angle[i]);
-    const perpY = Math.cos(this.angle[i]);
-
-    // Segmento 1 sigue a la cabeza
-    let dx1 = this.seg1X[i] - this.x[i] + perpX * wiggle * 0.14;
-    let dy1 = this.seg1Y[i] - this.y[i] + perpY * wiggle * 0.14;
-    let d1 = Math.sqrt(dx1 * dx1 + dy1 * dy1) || 1;
-    this.seg1X[i] = this.x[i] + (dx1 / d1) * segLen;
-    this.seg1Y[i] = this.y[i] + (dy1 / d1) * segLen;
-
-    // Segmento 2 sigue al segmento 1
-    let dx2 = this.seg2X[i] - this.seg1X[i] - perpX * wiggle * 0.2;
-    let dy2 = this.seg2Y[i] - this.seg1Y[i] - perpY * wiggle * 0.2;
-    let d2 = Math.sqrt(dx2 * dx2 + dy2 * dy2) || 1;
-    this.seg2X[i] = this.seg1X[i] + (dx2 / d2) * segLen;
-    this.seg2Y[i] = this.seg1Y[i] + (dy2 / d2) * segLen;
   }
 
   reset(): void {
