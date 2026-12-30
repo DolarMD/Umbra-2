@@ -339,6 +339,8 @@ export class GameRenderer {
   private ringShadeTexture: Texture | null = null;
   private ringShadeSprite: Sprite | null = null;
   private postFilter: DisfigurePostFilter | null = null;
+  private postFilterArr: DisfigurePostFilter[] = [];
+  private postFilterAttached = false;
   private preyGfx: Graphics | null = null;
   private heroSource: CanvasSource | null = null;
   private heroSprite: Sprite | null = null;
@@ -1147,8 +1149,10 @@ export class GameRenderer {
     const postFilter = new DisfigurePostFilter();
     postFilter.resolution = app.renderer.resolution;
     this.postFilter = postFilter;
+    this.postFilterArr = [postFilter];
+    this.postFilterAttached = false;
     app.stage.filterArea = app.screen;
-    app.stage.filters = [postFilter];
+    app.stage.filters = null;
 
     // Consultar nombre real del chip GPU (si el navegador lo expone)
     try {
@@ -1843,13 +1847,21 @@ export class GameRenderer {
       }
     }
 
-    // 10. Actualizar shader único de cuantización a píxel duro, halo hueso limpio y flashes del jefe
-    if (this.postFilter && this.dbgShowPost) {
-      const safeScale = Math.max(0.25, effScale);
-      const virtW = (this.viewportW || 360) / safeScale;
-      const virtH = (this.viewportH || 640) / safeScale;
+    // 10. Activar el filtro de pantalla completa solo durante flashes reales (negativo / destello blanco)
+    if (this.app && this.postFilter) {
       const invert = Math.max(boss.screenInvert, creature.waveInvertAmount);
-      this.postFilter.update(virtW, virtH, invert, boss.screenWhiteout);
+      const whiteout = boss.screenWhiteout;
+      const needPost = this.dbgShowPost && (invert > 0.004 || whiteout > 0.004);
+      if (needPost !== this.postFilterAttached) {
+        this.app.stage.filters = needPost ? this.postFilterArr : null;
+        this.postFilterAttached = needPost;
+      }
+      if (needPost) {
+        const safeScale = Math.max(0.25, effScale);
+        const virtW = (this.viewportW || 360) / safeScale;
+        const virtH = (this.viewportH || 640) / safeScale;
+        this.postFilter.update(virtW, virtH, invert, whiteout);
+      }
     }
 
     // 11. Captura unificada del render WebGL real en el mismo rAF (sin doble ticker de Pixi)
@@ -1936,8 +1948,9 @@ export class GameRenderer {
     this.dbgShowBoss = boss;
     this.dbgShowMutFx = mutFx;
     this.dbgShowFloorFx = floorFx;
-    if (this.app && this.postFilter) {
-      this.app.stage.filters = post ? [this.postFilter] : null;
+    if (this.app && this.postFilter && !post && this.postFilterAttached) {
+      this.app.stage.filters = null;
+      this.postFilterAttached = false;
     }
     if (this.stainsLayer) {
       this.stainsLayer.visible = stains;

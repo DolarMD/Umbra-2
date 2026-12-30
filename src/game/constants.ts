@@ -82,7 +82,7 @@ export const SAT_PROJ_BOUNCES = 0;
 // Enemigos: piscina escalable hasta 450 con cuadrícula espacial fija (escala base 100)
 export const ENEMY_MAX_HP = 300;
 export const ENEMY_EDIBLE_RATIO = 0.4;
-export const SPATIAL_GRID_DIM = 20;
+export const SPATIAL_GRID_DIM = 44;
 export const SPATIAL_CELL_SIZE = 24;
 
 // Mecánica de comer (presas instantáneas + lengua depredadora con cooldown)

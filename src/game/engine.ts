@@ -118,6 +118,7 @@ export class GameEngine {
   private lastBossHudHurt = false;
   private bossHudCooldown = 0;
   private lightKillCounter = 0;
+  private hudDirty = false;
   private onFlightEmit: FlightEmitFn | null = null;
   private totalShards = loadTotalShards();
   private runShards = 0;
@@ -196,7 +197,6 @@ export class GameEngine {
 
     this.prey.seedInitial(this.creature.x, this.creature.y);
     this.enemies.seedOpening(this.creature.x, this.creature.y);
-    this.grantStartingTestMutations();
     this.miniboss.reset();
     this.voidEyes.seedInitial(
       this.creature.camX,
@@ -532,7 +532,6 @@ export class GameEngine {
     this.lastSkippedChoices = [];
     this.activeSlots = [];
     this.passiveSlots = [];
-    this.grantStartingTestMutations();
     this.nextThreshold = FIRST_MUTATION_COST;
     this.phase = 'PLAYING';
     this.userPaused = false;
@@ -540,13 +539,6 @@ export class GameEngine {
     gameMusic.setPaused(this.hiddenPaused);
     gameMusic.resetForRestart();
     this.emitHud();
-  }
-
-  private grantStartingTestMutations(): void {
-    this.creature.neuralStrikeRank = MUTATION_BY_ID.neural_strike.maxLevel;
-    if (!this.activeSlots.includes('neural_strike')) {
-      this.activeSlots.push('neural_strike');
-    }
   }
 
   private grantProgress(progressGain: number, wx: number, wy: number, countShard: boolean, crimson = false): void {
@@ -566,8 +558,10 @@ export class GameEngine {
       );
       this.blotSeed = (this.blotSeed * 1664525 + 1013904223) >>> 0;
       this.phase = 'MUTATION';
+      this.emitHud();
+      return;
     }
-    this.emitHud();
+    this.hudDirty = true;
   }
 
   private handleEat(progressGain: number): void {
@@ -699,7 +693,7 @@ export class GameEngine {
       this.director.completeWaveBoss();
     }
     this.grantProgress(18, x, y, true, true);
-    this.emitHud();
+    this.hudDirty = true;
   }
 
   private handleEnemyHitPlayer(dirX: number, dirY: number): void {
@@ -833,7 +827,7 @@ export class GameEngine {
           this.emitFlightWorld('shard', rx + (k - 1.5) * 9, ry + ((k & 1) - 0.5) * 8, false);
         }
         this.flushPendingShards();
-        this.emitHud();
+        this.hudDirty = true;
       }
       enemies.pendingCarrierCount = 0;
     }
@@ -900,7 +894,13 @@ export class GameEngine {
     enemies.pendingBlastCount = 0;
   }
 
+  private flushHudIfDirty(): void {
+    if (!this.hudDirty) return;
+    this.emitHud();
+  }
+
   private emitHud(): void {
+    this.hudDirty = false;
     const colossusVisible =
       this.boss.state !== BOSS_DEFEATED &&
       (this.boss.proximity > 0.05 || this.boss.hp < this.boss.maxHp);
@@ -1239,7 +1239,7 @@ export class GameEngine {
         (bHurt !== this.lastBossHudHurt && (bHurt || this.bossHudCooldown <= 0))
       ) {
         this.bossHudCooldown = 0.08;
-        this.emitHud();
+        this.hudDirty = true;
       }
       // Temblor progresivo mientras los ojos canalizan durante los 20s previos
       if (this.director.waveRitualActive && !bossQuiet) {
@@ -1296,7 +1296,7 @@ export class GameEngine {
         if (this.director.waveKills !== this.lastWaveKillsHud && this.waveHudCooldown <= 0) {
           this.lastWaveKillsHud = this.director.waveKills;
           this.waveHudCooldown = 0.06;
-          this.emitHud();
+          this.hudDirty = true;
         }
       }
       this.processPendingCoreBlasts();
@@ -1320,9 +1320,10 @@ export class GameEngine {
             this.emitFlightWorld('shard', this.creature.x - 8, this.creature.y, false);
             this.emitFlightWorld('shard', this.creature.x + 8, this.creature.y, false);
           }
-          this.emitHud();
+          this.hudDirty = true;
         }
       }
+      this.flushHudIfDirty();
     }
     const bossAlive = this.boss.state !== BOSS_DEFEATED;
     const bossMusicMode = !bossAlive

@@ -1646,6 +1646,7 @@ export class VoidEyePool {
   ritualProgress = 0; // 0..1 durante los 20s previos a una oleada marcada
   ritualIntensity = 0; // 0 = 2:30, 0.5 = 5:00, 1.0 = 7:30
 
+  private readonly initialTargetCount: number;
   private syncBlinkTimer = 0;
   private syncBlinkFired = 0;
   private lastEyePx = 1;
@@ -1655,6 +1656,7 @@ export class VoidEyePool {
 
   constructor(capacity: number, initialTarget: number) {
     this.capacity = capacity;
+    this.initialTargetCount = initialTarget;
     this.targetCount = initialTarget;
     this.x = new Float32Array(capacity);
     this.y = new Float32Array(capacity);
@@ -2054,5 +2056,6 @@ export class VoidEyePool {
     this.ritualActive = false;
     this.ritualProgress = 0;
     this.ritualIntensity = 0;
+    this.targetCount = this.initialTargetCount;
   }
 }
